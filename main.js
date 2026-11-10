@@ -142,14 +142,19 @@ if (leadForm) {
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ ...data, attribution: { ...getAttr(), page: location.pathname } }),
             });
+            if (r.status === 403) throw new Error('verify');
             if (!r.ok) throw new Error('send failed');
             leadForm.reset();
             status.textContent = "Got it — we'll be in touch within one business day.";
             status.className = 'lf-status success';
             track('lead_form_submit', {});
-        } catch {
-            status.textContent = 'Something went wrong on our end — book a free Tech Check above instead, or try again in a minute.';
+        } catch (err) {
+            status.textContent = err && err.message === 'verify'
+                ? "We couldn't verify your browser. Give it a second and send again, or email hello@kaymacktechnologies.com."
+                : 'Something went wrong on our end — book a free Tech Check above instead, or try again in a minute.';
             status.className = 'lf-status error';
+            // Turnstile tokens are single-use; a failed submit needs a fresh one.
+            try { window.turnstile && window.turnstile.reset(); } catch { /* widget absent */ }
         } finally {
             btn.disabled = false;
         }

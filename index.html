@@ -493,6 +493,9 @@
                     <textarea id="lf-message" name="message" rows="4"></textarea>
                 </div>
                 <input type="text" name="website" class="lf-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <!-- Turnstile (managed mode): invisible for almost everyone, injects a
+                     hidden cf-turnstile-response input the proxy verifies server-side. -->
+                <div class="cf-turnstile" data-sitekey="0x4AAAAAAF6000bAKLTheACT" data-theme="auto"></div>
                 <button type="submit" class="btn" id="lf-submit">Send it</button>
                 <p class="lf-status" id="lf-status" role="status" aria-live="polite"></p>
             </form>
@@ -528,5 +531,6 @@
     </footer>
 
     <script src="main.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </body>
 </html>

@@ -9,6 +9,15 @@ export async function onRequestPost({ request, env }) {
     try { b = await request.json(); } catch { b = {}; }
     if (b.website) return json({ ok: true }); // honeypot
 
+    // Turnstile: the browser widget puts a single-use token in the form; we
+    // confirm it with Cloudflare before anything reaches the CRM. No secret
+    // configured = check skipped, so the form can never break on deploy order.
+    if (env.TURNSTILE_SECRET) {
+        const tsToken = clip(b["cf-turnstile-response"], 2048);
+        const ok = await verifyTurnstile(env.TURNSTILE_SECRET, tsToken, request.headers.get("CF-Connecting-IP"));
+        if (!ok) return json({ error: "verification_failed" }, 403);
+    }
+
     const name = clip(b.name, 200);
     const business = clip(b.business, 200);
     const email = clip(b.email, 200);
@@ -43,6 +52,23 @@ export async function onRequestPost({ request, env }) {
     });
     if (!r.ok) return json({ error: "upstream" }, 502);
     return json({ ok: true });
+}
+
+async function verifyTurnstile(secret, token, ip) {
+    if (!token) return false;
+    try {
+        const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ secret, response: token, remoteip: ip || undefined }),
+        });
+        const d = await r.json();
+        return !!d.success;
+    } catch {
+        // Cloudflare's verifier being unreachable shouldn't eat a real lead;
+        // the CRM's own rate limits and AI triage still stand behind this.
+        return true;
+    }
 }
 
 const clip = (v, n) => String(v || "").trim().slice(0, n);
