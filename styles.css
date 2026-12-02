@@ -840,7 +840,7 @@ footer {
     color: var(--color-text-muted);
 }
 .lf-optional { font-weight: 400; }
-.form-field input, .form-field textarea {
+.form-field input, .form-field textarea, .form-field select {
     width: 100%;
     padding: 12px 14px;
     font-family: var(--font-body);
@@ -852,12 +852,26 @@ footer {
     transition: border-color 0.2s ease;
 }
 .form-field textarea { resize: vertical; }
-.form-field input:focus, .form-field textarea:focus {
+.form-field input:focus, .form-field textarea:focus, .form-field select:focus {
     outline: none;
     border-color: var(--color-accent);
     box-shadow: 0 0 0 3px var(--color-accent-light);
 }
 .lf-hp { position: absolute; left: -9999px; width: 0; height: 0; opacity: 0; }
+/* Checkbox rows (workshop consent, consultation request): a full-width tap
+   target with the box first, so the whole line toggles on a phone. */
+.lf-check {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--color-text);
+    cursor: pointer;
+}
+.lf-check input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: var(--color-accent); }
+.workshop-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 18px; font-size: 15px; color: var(--color-text-muted); }
 .lead-form .btn {
     display: inline-flex;
     align-items: center;

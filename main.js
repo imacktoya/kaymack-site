@@ -93,6 +93,14 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_c
     try { sessionStorage.setItem(ATTR_KEY, JSON.stringify(attr)); } catch { /* private mode */ }
 })();
 const getAttr = () => { try { return JSON.parse(sessionStorage.getItem(ATTR_KEY)) || {}; } catch { return {}; } };
+// Partner referral tag (?p=<partner-slug>, from a partner's referral link or a
+// workshop QR code). Unlike the UTMs it is not first-touch only: arriving
+// through a partner's link later in the visit still credits that partner.
+(() => {
+    const p = new URLSearchParams(location.search).get('p');
+    if (!p || !/^[a-z0-9-]{1,60}$/.test(p)) return;
+    try { sessionStorage.setItem(ATTR_KEY, JSON.stringify({ ...getAttr(), p })); } catch { /* private mode */ }
+})();
 
 // ===========================
 // Calendly links — tag each with its placement + the visitor's UTMs. Calendly
@@ -117,6 +125,58 @@ document.querySelectorAll('a[href*="calendly.com"], a[href$="/book"], a[href*="/
     } catch { /* leave the link as-is */ }
     a.addEventListener('click', () => track('calendly_click', { placement }));
 });
+
+// ===========================
+// Workshop registration → /api/lead (form: "workshop") → CRM as an Event lead,
+// credited to the host partner when the visitor came in through its link.
+// ===========================
+const workshopForm = document.getElementById('workshopForm');
+if (workshopForm) {
+    const w = new URLSearchParams(location.search).get('w');
+    if (w && /^[a-z0-9-]{1,60}$/.test(w)) document.getElementById('wf-workshop').value = w;
+    workshopForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const status = document.getElementById('wf-status');
+        const btn = document.getElementById('wf-submit');
+        const data = Object.fromEntries(new FormData(workshopForm).entries());
+        if (!data.name.trim() || !data.email.trim()) {
+            status.textContent = 'Add your name and email so we can save your seat.';
+            status.className = 'lf-status error';
+            return;
+        }
+        if (data.consent !== 'yes') {
+            status.textContent = 'Please check the box so we can contact you about the workshop.';
+            status.className = 'lf-status error';
+            return;
+        }
+        btn.disabled = true;
+        status.textContent = 'Saving your seat…';
+        status.className = 'lf-status';
+        try {
+            const r = await fetch('/api/lead', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ ...data, form: 'workshop', attribution: { ...getAttr(), page: location.pathname } }),
+            });
+            if (r.status === 403) throw new Error('verify');
+            if (!r.ok) throw new Error('send failed');
+            workshopForm.reset();
+            status.textContent = data.consult === 'yes'
+                ? "You're registered. We'll reach out about your free checkup too."
+                : "You're registered. See you there!";
+            status.className = 'lf-status success';
+            track('workshop_register', { consult: data.consult === 'yes' });
+        } catch (err) {
+            status.textContent = err && err.message === 'verify'
+                ? "We couldn't verify your browser. Give it a second and try again, or email hello@kaymacktechnologies.com."
+                : 'Something went wrong on our end. Try again in a minute, or email hello@kaymacktechnologies.com.';
+            status.className = 'lf-status error';
+            try { window.turnstile && window.turnstile.reset(); } catch { /* widget absent */ }
+        } finally {
+            btn.disabled = false;
+        }
+    });
+}
 
 // ===========================
 // Lead form → /api/lead (Pages Function → CRM)

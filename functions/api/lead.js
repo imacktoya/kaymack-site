@@ -4,6 +4,13 @@
 // and are dropped.
 const CRM_INTAKE = "https://sales.kaymacktechnologies.com/api/intake";
 
+// Workshop registrations (workshop.html) arrive with form: "workshop" and a
+// workshop key. Only keys listed here become a lead source, so nobody can mint
+// arbitrary source labels in the CRM's reports. Add a line per new workshop.
+const WORKSHOPS = {
+    "technology-made-simple": "Technology Made Simple",
+};
+
 export async function onRequestPost({ request, env }) {
     let b;
     try { b = await request.json(); } catch { b = {}; }
@@ -26,16 +33,25 @@ export async function onRequestPost({ request, env }) {
     if (!name && !email) return json({ error: "name_or_email_required" }, 400);
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "invalid_email" }, 400);
 
+    const isWorkshop = b.form === "workshop";
+    const workshopName = WORKSHOPS[clip(b.workshop, 60)] || WORKSHOPS["technology-made-simple"];
+    // Workshop sign-ups must agree to follow-up; the page enforces it too, but
+    // the record of consent is what lets the team follow up at all.
+    if (isWorkshop && b.consent !== "yes") return json({ error: "consent_required" }, 400);
+
     // Attribution captured client-side (main.js): UTMs + referrer. utm_source becomes
     // part of the CRM's lead source; the rest lands in the first note.
     const attr = b.attribution && typeof b.attribution === "object" ? b.attribution : {};
     const utmSource = clip(attr.utm_source, 100);
-    const attrLine = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "referrer", "landing", "page"]
+    const partner = /^[a-z0-9-]{1,60}$/.test(String(attr.p || "")) ? attr.p : null;
+    const attrLine = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "p", "referrer", "landing", "page"]
         .map((k) => (attr[k] ? `${k}=${clip(attr[k], 200)}` : null))
         .filter(Boolean)
         .join(" · ");
 
-    const r = await fetch(CRM_INTAKE, {
+    // CRM_INTAKE_URL is a local-testing override (point `wrangler pages dev` at a
+    // local CRM); production leaves it unset and posts to the live CRM.
+    const r = await fetch(env.CRM_INTAKE_URL || CRM_INTAKE, {
         method: "POST",
         headers: {
             "content-type": "application/json",
@@ -46,8 +62,18 @@ export async function onRequestPost({ request, env }) {
             contact: name || null,
             email: email || null,
             phone: phone || null,
-            source: utmSource ? `Web form — ${utmSource}` : "Web form",
-            notes: [message, attrLine && `Attribution: ${attrLine}`].filter(Boolean).join("\n\n") || null,
+            source: isWorkshop ? `Event (${workshopName})` : utmSource ? `Web form — ${utmSource}` : "Web form",
+            partner,
+            notes: [
+                isWorkshop && [
+                    `Workshop registration: ${workshopName}`,
+                    `Describes themselves as: ${clip(b.orgType, 40) || "not given"}`,
+                    "Consent to follow up: yes",
+                    `Wants a free technology checkup: ${b.consult === "yes" ? "YES" : "no"}`,
+                ].join("\n"),
+                message,
+                attrLine && `Attribution: ${attrLine}`,
+            ].filter(Boolean).join("\n\n") || null,
         }),
     });
     if (!r.ok) return json({ error: "upstream" }, 502);

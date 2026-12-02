@@ -1,3 +1,7 @@
 # Tracked short links for partners and campaigns. Each 302s to the homepage with
 # UTMs baked in; main.js captures them, so these leads arrive in the CRM attributed.
 /go/alora /?utm_source=tiktok&utm_medium=influencer&utm_campaign=msalorabanks 302
+# Workshop registration (QR code on flyers and the sign-in table). For a QR code
+# that also credits the host, use the partner's "Workshop link" from the CRM's
+# Partners view, or add a line here: /go/<partner> /workshop?p=<partner-slug>&utm_source=workshop&utm_medium=event&utm_campaign=<partner-slug> 302
+/go/workshop /workshop?utm_source=workshop&utm_medium=event&utm_campaign=technology-made-simple 302
