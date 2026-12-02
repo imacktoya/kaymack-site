@@ -34,6 +34,9 @@ export async function onRequestPost({ request, env }) {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "invalid_email" }, 400);
 
     const isWorkshop = b.form === "workshop";
+    // A group asking us to come teach (events.html). Not an attendee: the
+    // organization itself is the lead, and a likely referral partner.
+    const isRequest = b.form === "workshop-request";
     const workshopName = WORKSHOPS[clip(b.workshop, 60)] || WORKSHOPS["technology-made-simple"];
     // Workshop sign-ups must agree to follow-up; the page enforces it too, but
     // the record of consent is what lets the team follow up at all.
@@ -62,7 +65,8 @@ export async function onRequestPost({ request, env }) {
             contact: name || null,
             email: email || null,
             phone: phone || null,
-            source: isWorkshop ? `Event (${workshopName})` : utmSource ? `Web form — ${utmSource}` : "Web form",
+            source: isWorkshop ? `Event (${workshopName})` : isRequest ? "Event (Workshop request)"
+                : utmSource ? `Web form — ${utmSource}` : "Web form",
             partner,
             notes: [
                 isWorkshop && [
@@ -70,6 +74,12 @@ export async function onRequestPost({ request, env }) {
                     `Describes themselves as: ${clip(b.orgType, 40) || "not given"}`,
                     "Consent to follow up: yes",
                     `Wants a free technology checkup: ${b.consult === "yes" ? "YES" : "no"}`,
+                ].join("\n"),
+                isRequest && [
+                    "Workshop request: this group would like us to run a workshop for them.",
+                    `Type of group: ${clip(b.orgType, 40) || "not given"}`,
+                    `Group size: ${clip(b.groupSize, 40) || "not sure yet"}`,
+                    "Next: call to talk dates, and add them in the CRM's Partners view if it goes ahead.",
                 ].join("\n"),
                 message,
                 attrLine && `Attribution: ${attrLine}`,

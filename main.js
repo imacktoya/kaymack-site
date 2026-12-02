@@ -179,6 +179,49 @@ if (workshopForm) {
 }
 
 // ===========================
+// Workshop request (events.html) → /api/lead (form: "workshop-request") → CRM.
+// A group asking us to come teach: lands as an Event lead to follow up on.
+// ===========================
+const workshopRequestForm = document.getElementById('workshopRequestForm');
+if (workshopRequestForm) {
+    workshopRequestForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const status = document.getElementById('wr-status');
+        const btn = document.getElementById('wr-submit');
+        const data = Object.fromEntries(new FormData(workshopRequestForm).entries());
+        if (!data.name.trim() || !data.email.trim() || !data.business.trim()) {
+            status.textContent = 'Add your name, your group, and an email so we can reach you.';
+            status.className = 'lf-status error';
+            return;
+        }
+        btn.disabled = true;
+        status.textContent = 'Sending…';
+        status.className = 'lf-status';
+        try {
+            const r = await fetch('/api/lead', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ ...data, form: 'workshop-request', attribution: { ...getAttr(), page: location.pathname } }),
+            });
+            if (r.status === 403) throw new Error('verify');
+            if (!r.ok) throw new Error('send failed');
+            workshopRequestForm.reset();
+            status.textContent = "Thank you. We'll be in touch within one business day to talk dates.";
+            status.className = 'lf-status success';
+            track('workshop_request', {});
+        } catch (err) {
+            status.textContent = err && err.message === 'verify'
+                ? "We couldn't verify your browser. Give it a second and try again, or email hello@kaymacktechnologies.com."
+                : 'Something went wrong on our end. Try again in a minute, or email hello@kaymacktechnologies.com.';
+            status.className = 'lf-status error';
+            try { window.turnstile && window.turnstile.reset(); } catch { /* widget absent */ }
+        } finally {
+            btn.disabled = false;
+        }
+    });
+}
+
+// ===========================
 // Lead form → /api/lead (Pages Function → CRM)
 // ===========================
 const leadForm = document.getElementById('leadForm');

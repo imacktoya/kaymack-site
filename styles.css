@@ -796,6 +796,20 @@ footer {
 /* ===========================
    Responsive
    =========================== */
+/* Phone header: logo, Events, FAQ, Contact, theme toggle, and the Book a
+   Call arrow must share one row. Tighten spacing first; on the narrowest
+   phones drop the header FAQ link (it stays in the footer), then the theme
+   toggle (the site already follows the phone's own light/dark setting). */
+@media (max-width: 520px) {
+    header .container { padding: 0 16px; }
+    .header-right { gap: 2px; }
+    .nav-link { padding: 8px 7px; font-size: 0.9rem; }
+    .theme-toggle { width: 38px; height: 38px; margin-left: 2px; }
+    .header-cta { padding: 11px 12px; margin-left: 4px; }
+}
+@media (max-width: 400px) { .header-right .nav-link[href="/faq"] { display: none; } }
+@media (max-width: 340px) { .theme-toggle { display: none; } }
+
 @media (max-width: 768px) {
     section { padding: 70px 0; }
     .hero { padding: 140px 0 80px; min-height: auto; }
